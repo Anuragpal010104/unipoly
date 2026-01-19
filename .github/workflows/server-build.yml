@@ -1,0 +1,268 @@
+# =============================================================================
+# Server Build Workflow
+# =============================================================================
+# This workflow builds and tests the .NET backend server.
+# Triggered on push and PR to main branch.
+#
+# SETUP REQUIRED (for Docker):
+# 1. Docker Hub credentials (if pushing to Docker Hub):
+#    - DOCKERHUB_USERNAME: Your Docker Hub username
+#    - DOCKERHUB_TOKEN: Docker Hub access token
+#
+# 2. Or GitHub Container Registry (GHCR):
+#    - Uses GITHUB_TOKEN automatically
+#
+# 3. Azure Container Registry (optional):
+#    - AZURE_CREDENTIALS: Azure service principal credentials
+#    - ACR_LOGIN_SERVER: Your ACR server (e.g., myregistry.azurecr.io)
+# =============================================================================
+
+name: Server Build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "server/**"
+      - ".github/workflows/server-build.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "server/**"
+      - ".github/workflows/server-build.yml"
+
+env:
+  DOTNET_VERSION: "8.0.x"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+  # Docker image name
+  IMAGE_NAME: tycoonverse-server
+
+jobs:
+  # ===========================================================================
+  # Build and Test Job
+  # ===========================================================================
+  build:
+    name: Build and Test
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: server
+
+    steps:
+      # -----------------------------------------------------------------------
+      # Step 1: Checkout Repository
+      # -----------------------------------------------------------------------
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # -----------------------------------------------------------------------
+      # Step 2: Setup .NET SDK
+      # -----------------------------------------------------------------------
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # -----------------------------------------------------------------------
+      # Step 3: Cache NuGet packages
+      # -----------------------------------------------------------------------
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/packages.lock.json', '**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      # -----------------------------------------------------------------------
+      # Step 4: Restore dependencies
+      # -----------------------------------------------------------------------
+      - name: Restore dependencies
+        run: dotnet restore
+
+      # -----------------------------------------------------------------------
+      # Step 5: Build
+      # -----------------------------------------------------------------------
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      # -----------------------------------------------------------------------
+      # Step 6: Run Tests
+      # -----------------------------------------------------------------------
+      - name: Run tests
+        run: |
+          dotnet test \
+            --no-build \
+            --configuration Release \
+            --verbosity normal \
+            --collect:"XPlat Code Coverage" \
+            --results-directory ./TestResults \
+            --logger "trx;LogFileName=test-results.trx"
+
+      # -----------------------------------------------------------------------
+      # Step 7: Upload Test Results
+      # -----------------------------------------------------------------------
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: server/TestResults
+          retention-days: 7
+
+      # -----------------------------------------------------------------------
+      # Step 8: Code Coverage Report (Optional)
+      # -----------------------------------------------------------------------
+      - name: Generate coverage report
+        if: github.event_name == 'pull_request'
+        uses: danielpalme/ReportGenerator-GitHub-Action@5
+        with:
+          reports: "server/TestResults/**/coverage.cobertura.xml"
+          targetdir: "coveragereport"
+          reporttypes: "HtmlInline;Cobertura"
+
+      - name: Upload coverage report
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coveragereport
+          retention-days: 7
+
+  # ===========================================================================
+  # Docker Build Job
+  # ===========================================================================
+  # This job builds and optionally pushes Docker images
+  # Uncomment the push steps when ready for deployment
+  # ===========================================================================
+
+  docker:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      # -----------------------------------------------------------------------
+      # Step 1: Checkout Repository
+      # -----------------------------------------------------------------------
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # -----------------------------------------------------------------------
+      # Step 2: Set up Docker Buildx
+      # -----------------------------------------------------------------------
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # -----------------------------------------------------------------------
+      # Step 3: Log in to Container Registry
+      # -----------------------------------------------------------------------
+      # Uncomment ONE of the following login steps based on your registry:
+
+      # Option A: GitHub Container Registry (GHCR)
+      # - name: Log in to GitHub Container Registry
+      #   uses: docker/login-action@v3
+      #   with:
+      #     registry: ghcr.io
+      #     username: ${{ github.actor }}
+      #     password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Option B: Docker Hub
+      # SECRETS REQUIRED:
+      # - DOCKERHUB_USERNAME: Your Docker Hub username
+      # - DOCKERHUB_TOKEN: Docker Hub access token (not password!)
+      #
+      # - name: Log in to Docker Hub
+      #   uses: docker/login-action@v3
+      #   with:
+      #     username: ${{ secrets.DOCKERHUB_USERNAME }}
+      #     password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Option C: Azure Container Registry (ACR)
+      # SECRETS REQUIRED:
+      # - ACR_LOGIN_SERVER: e.g., myregistry.azurecr.io
+      # - ACR_USERNAME: Service principal app ID or admin username
+      # - ACR_PASSWORD: Service principal secret or admin password
+      #
+      # - name: Log in to Azure Container Registry
+      #   uses: docker/login-action@v3
+      #   with:
+      #     registry: ${{ secrets.ACR_LOGIN_SERVER }}
+      #     username: ${{ secrets.ACR_USERNAME }}
+      #     password: ${{ secrets.ACR_PASSWORD }}
+
+      # -----------------------------------------------------------------------
+      # Step 4: Extract metadata for Docker
+      # -----------------------------------------------------------------------
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: |
+            ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=sha,prefix=
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      # -----------------------------------------------------------------------
+      # Step 5: Build Docker Image
+      # -----------------------------------------------------------------------
+      # This step builds the Docker image.
+      # To also push to registry, uncomment the 'push' line
+      - name: Build Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./server
+          file: ./server/Dockerfile
+          # Uncomment to push to registry after successful build:
+          # push: true
+          push: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          platforms: linux/amd64
+          # Uncomment for multi-platform builds:
+          # platforms: linux/amd64,linux/arm64
+
+      # -----------------------------------------------------------------------
+      # Step 6: Output image digest
+      # -----------------------------------------------------------------------
+      - name: Output image digest
+        run: echo "Image digest - ${{ steps.meta.outputs.digest }}"
+
+  # ===========================================================================
+  # Security Scan Job (Optional)
+  # ===========================================================================
+  # Scans for vulnerabilities in dependencies and Docker image
+  # ===========================================================================
+
+  # security:
+  #   name: Security Scan
+  #   runs-on: ubuntu-latest
+  #   needs: build
+  #
+  #   steps:
+  #     - name: Checkout repository
+  #       uses: actions/checkout@v4
+  #
+  #     - name: Run Trivy vulnerability scanner
+  #       uses: aquasecurity/trivy-action@master
+  #       with:
+  #         scan-type: 'fs'
+  #         scan-ref: './server'
+  #         format: 'sarif'
+  #         output: 'trivy-results.sarif'
+  #
+  #     - name: Upload Trivy scan results
+  #       uses: github/codeql-action/upload-sarif@v2
+  #       with:
+  #         sarif_file: 'trivy-results.sarif'

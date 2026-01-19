@@ -1,0 +1,30 @@
+{
+    "recommendations": [
+        // C# Development (essential for Unity and .NET backend)
+        "ms-dotnettools.csharp",
+        // Unity Debugging - attach debugger to Unity Editor
+        "unity.unity-debug",
+        // Unity Tools - file associations, snippets, and more
+        "visualstudioexptteam.vscodeintellicode",
+        // Unity code snippets and helpers
+        "kleber-swf.unity-code-snippets",
+        // GitHub Copilot - AI pair programming
+        "github.copilot",
+        // GitLens - enhanced Git capabilities
+        "eamodio.gitlens",
+        // EditorConfig - consistent coding styles
+        "editorconfig.editorconfig",
+        // YAML support for CI/CD files
+        "redhat.vscode-yaml",
+        // Docker support
+        "ms-azuretools.vscode-docker",
+        // REST client for API testing
+        "humao.rest-client",
+        // TODO Highlight
+        "wayou.vscode-todo-highlight",
+        // Markdown preview
+        "yzhang.markdown-all-in-one",
+        // Terraform support (for infrastructure)
+        "hashicorp.terraform"
+    ]
+}

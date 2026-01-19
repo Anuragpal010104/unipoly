@@ -1,0 +1,192 @@
+# =============================================================================
+# Unity Build Workflow
+# =============================================================================
+# This workflow builds the Unity client for multiple platforms.
+# Triggered on push and PR to main branch.
+#
+# SETUP REQUIRED:
+# 1. Unity License Activation - Store the following secrets in GitHub:
+#    - UNITY_LICENSE: The contents of your Unity license file (.ulf)
+#    - UNITY_EMAIL: Your Unity account email
+#    - UNITY_PASSWORD: Your Unity account password
+#
+# 2. Unity Version - Update UNITY_VERSION to match your project
+#
+# For more info on Unity licensing:
+# https://game.ci/docs/github/activation
+# =============================================================================
+
+name: Unity Build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "client/unity/**"
+      - ".github/workflows/unity-build.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "client/unity/**"
+      - ".github/workflows/unity-build.yml"
+
+env:
+  # Update this to match your project's Unity version
+  UNITY_VERSION: 2022.3.20f1
+
+  # Path to the Unity project
+  PROJECT_PATH: client/unity
+
+jobs:
+  # ===========================================================================
+  # Build Job
+  # ===========================================================================
+  build:
+    name: Build for ${{ matrix.targetPlatform }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        targetPlatform:
+          - StandaloneWindows64 # Windows 64-bit
+          - StandaloneLinux64 # Linux 64-bit
+          - StandaloneOSX # macOS
+          # - WebGL               # Uncomment for WebGL builds
+          # - Android             # Uncomment for Android (requires additional setup)
+          # - iOS                 # Uncomment for iOS (requires macOS runner)
+
+    steps:
+      # -----------------------------------------------------------------------
+      # Step 1: Checkout Repository
+      # -----------------------------------------------------------------------
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: true
+
+      # -----------------------------------------------------------------------
+      # Step 2: Cache Unity Library folder
+      # -----------------------------------------------------------------------
+      # Caching the Library folder significantly speeds up builds
+      # It contains imported assets and compiled scripts
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PROJECT_PATH }}/Library
+          key: Library-${{ env.PROJECT_PATH }}-${{ matrix.targetPlatform }}-${{ hashFiles(format('{0}/**/*.cs', env.PROJECT_PATH)) }}
+          restore-keys: |
+            Library-${{ env.PROJECT_PATH }}-${{ matrix.targetPlatform }}-
+            Library-${{ env.PROJECT_PATH }}-
+            Library-
+
+      # -----------------------------------------------------------------------
+      # Step 3: Free Disk Space (Linux only)
+      # -----------------------------------------------------------------------
+      # Unity builds require significant disk space
+      - name: Free disk space
+        if: runner.os == 'Linux'
+        run: |
+          sudo swapoff -a
+          sudo rm -f /swapfile
+          sudo apt-get clean
+          docker rmi $(docker image ls -aq) || true
+          df -h
+
+      # -----------------------------------------------------------------------
+      # Step 4: Unity License Activation
+      # -----------------------------------------------------------------------
+      # IMPORTANT: You must set up Unity license secrets!
+      # See: https://game.ci/docs/github/activation
+      #
+      # For Personal License:
+      #   1. Run the activation workflow locally or manually
+      #   2. Get the .ulf license file
+      #   3. Add UNITY_LICENSE secret with the file contents
+      #
+      # For Professional License:
+      #   - Add UNITY_EMAIL and UNITY_PASSWORD secrets
+      #   - The license will be activated automatically
+      # -----------------------------------------------------------------------
+
+      # Placeholder for Unity license activation
+      # Uncomment and configure based on your license type:
+
+      # Option A: Using game-ci/unity-builder (recommended)
+      # This action handles both building AND licensing
+
+      # Option B: Manual activation step
+      # - name: Activate Unity License
+      #   uses: game-ci/unity-activate@v2
+      #   env:
+      #     UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      #     UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      #     UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+
+      # -----------------------------------------------------------------------
+      # Step 5: Build Unity Project
+      # -----------------------------------------------------------------------
+      # Using game-ci/unity-builder for building
+      # This action handles Unity installation and building
+      #
+      # SECRETS REQUIRED:
+      # - UNITY_LICENSE: Your Unity license (.ulf file contents)
+      # OR
+      # - UNITY_EMAIL + UNITY_PASSWORD: Unity account credentials
+      # -----------------------------------------------------------------------
+
+      - name: Build Unity Project
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          targetPlatform: ${{ matrix.targetPlatform }}
+          projectPath: ${{ env.PROJECT_PATH }}
+          buildName: Tycoonverse
+          versioning: Semantic
+
+          # Build method (optional - for custom build scripts)
+          # buildMethod: BuildScript.PerformBuild
+
+          # Additional arguments (optional)
+          # customParameters: -myCustomParameter
+
+      # -----------------------------------------------------------------------
+      # Step 6: Upload Build Artifacts
+      # -----------------------------------------------------------------------
+      # Artifacts are retained for 90 days by default
+      # Download from the Actions tab in GitHub
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Build-${{ matrix.targetPlatform }}
+          path: build/${{ matrix.targetPlatform }}
+          retention-days: 14
+
+  # ===========================================================================
+  # Notify Job (Optional)
+  # ===========================================================================
+  # Sends notification on build completion
+  # Uncomment and configure for your notification service
+  # ===========================================================================
+
+  # notify:
+  #   name: Notify on completion
+  #   needs: build
+  #   runs-on: ubuntu-latest
+  #   if: always()
+  #
+  #   steps:
+  #     - name: Send Discord notification
+  #       uses: sarisia/actions-status-discord@v1
+  #       with:
+  #         webhook: ${{ secrets.DISCORD_WEBHOOK }}
+  #         status: ${{ job.status }}
+  #         title: "Unity Build"
+  #         description: "Build completed for Tycoonverse"

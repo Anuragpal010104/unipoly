@@ -1,0 +1,122 @@
+# Docker Compose for Local Development
+#
+# Usage:
+#   docker-compose up -d      # Start all services
+#   docker-compose down       # Stop all services
+#   docker-compose logs -f    # View logs
+#
+# Services:
+#   - postgres: PostgreSQL database
+#   - redis: Redis cache
+#   - minio: S3-compatible object storage
+#   - server: Tycoonverse backend (optional, can run locally)
+
+version: '3.8'
+
+services:
+  # ===========================================================================
+  # PostgreSQL Database
+  # ===========================================================================
+  postgres:
+    image: postgres:15-alpine
+    container_name: tycoonverse-postgres
+    environment:
+      POSTGRES_USER: tycoonverse
+      POSTGRES_PASSWORD: dev_password_change_in_prod
+      POSTGRES_DB: tycoonverse
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tycoonverse"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tycoonverse-network
+
+  # ===========================================================================
+  # Redis Cache
+  # ===========================================================================
+  redis:
+    image: redis:7-alpine
+    container_name: tycoonverse-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tycoonverse-network
+
+  # ===========================================================================
+  # MinIO (S3-compatible object storage)
+  # ===========================================================================
+  minio:
+    image: minio/minio:latest
+    container_name: tycoonverse-minio
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"   # API
+      - "9001:9001"   # Console
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - tycoonverse-network
+
+  # ===========================================================================
+  # Tycoonverse Server (Optional - can run locally for debugging)
+  # ===========================================================================
+  # Uncomment to run the server in Docker instead of locally
+  #
+  # server:
+  #   build:
+  #     context: ../server
+  #     dockerfile: Dockerfile
+  #   container_name: tycoonverse-server
+  #   environment:
+  #     ASPNETCORE_ENVIRONMENT: Development
+  #     ConnectionStrings__Database: "Host=postgres;Database=tycoonverse;Username=tycoonverse;Password=dev_password_change_in_prod"
+  #     ConnectionStrings__Redis: "redis:6379"
+  #   ports:
+  #     - "5000:5000"
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_healthy
+  #   networks:
+  #     - tycoonverse-network
+
+# ===========================================================================
+# Volumes
+# ===========================================================================
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  minio_data:
+    driver: local
+
+# ===========================================================================
+# Networks
+# ===========================================================================
+networks:
+  tycoonverse-network:
+    driver: bridge

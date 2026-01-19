@@ -1,0 +1,281 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        // ======================================================================
+        // Task: Run Server Tests
+        // ======================================================================
+        // Runs all unit tests in the server project using dotnet test.
+        // This will discover and execute all xUnit/NUnit/MSTest tests in the
+        // server/tests folder and display results in the terminal.
+        //
+        // Usage:
+        //   - Press Ctrl+Shift+P → "Tasks: Run Task" → "Run Server Tests"
+        //   - Or use the keyboard shortcut if configured
+        // ======================================================================
+        {
+            "label": "Run Server Tests",
+            "type": "shell",
+            "command": "dotnet",
+            "args": [
+                "test",
+                "--verbosity",
+                "normal",
+                "--logger",
+                "console;verbosity=detailed"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/server"
+            },
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            },
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared",
+                "showReuseMessage": true,
+                "clear": true
+            },
+            "problemMatcher": "$msCompile",
+            "detail": "Runs all server unit tests using dotnet test"
+        },
+        // ======================================================================
+        // Task: Format C# Code
+        // ======================================================================
+        // Runs dotnet format on the server codebase to apply consistent
+        // formatting according to .editorconfig rules. This ensures all C#
+        // files follow the same coding style (indentation, spacing, etc.).
+        //
+        // Options:
+        //   --verify-no-changes: Check formatting without making changes
+        //   --include: Format only specific files
+        //
+        // Usage:
+        //   - Press Ctrl+Shift+P → "Tasks: Run Task" → "Format C# Code"
+        // ======================================================================
+        {
+            "label": "Format C# Code",
+            "type": "shell",
+            "command": "dotnet",
+            "args": [
+                "format",
+                "--verbosity",
+                "normal"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/server"
+            },
+            "group": "build",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared",
+                "showReuseMessage": true,
+                "clear": true
+            },
+            "problemMatcher": [],
+            "detail": "Formats all C# code in the server project using dotnet format"
+        },
+        // ======================================================================
+        // Task: Build Server
+        // ======================================================================
+        // Compiles the server project in Debug configuration. This is useful
+        // for quickly checking for compilation errors without running tests.
+        // ======================================================================
+        {
+            "label": "Build Server",
+            "type": "shell",
+            "command": "dotnet",
+            "args": [
+                "build",
+                "--configuration",
+                "Debug"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/server"
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared",
+                "showReuseMessage": true,
+                "clear": true
+            },
+            "problemMatcher": "$msCompile",
+            "detail": "Builds the server project in Debug configuration"
+        },
+        // ======================================================================
+        // Task: Run Server
+        // ======================================================================
+        // Starts the server application locally for development and testing.
+        // The server will run with hot reload enabled when using dotnet watch.
+        // ======================================================================
+        {
+            "label": "Run Server",
+            "type": "shell",
+            "command": "dotnet",
+            "args": [
+                "run",
+                "--project",
+                "src/Tycoonverse.Server"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/server"
+            },
+            "group": "none",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "dedicated",
+                "showReuseMessage": true,
+                "clear": false
+            },
+            "isBackground": true,
+            "problemMatcher": {
+                "pattern": {
+                    "regexp": "^$"
+                },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "^.*Starting.*$",
+                    "endsPattern": "^.*Now listening on.*$"
+                }
+            },
+            "detail": "Runs the server application locally"
+        },
+        // ======================================================================
+        // Task: Run Server with Watch
+        // ======================================================================
+        // Starts the server with hot reload - automatically recompiles and
+        // restarts when source files change. Great for development.
+        // ======================================================================
+        {
+            "label": "Run Server (Watch)",
+            "type": "shell",
+            "command": "dotnet",
+            "args": [
+                "watch",
+                "run",
+                "--project",
+                "src/Tycoonverse.Server"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/server"
+            },
+            "group": "none",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "dedicated",
+                "showReuseMessage": true,
+                "clear": false
+            },
+            "isBackground": true,
+            "problemMatcher": {
+                "pattern": {
+                    "regexp": "^$"
+                },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "^.*dotnet watch.*$",
+                    "endsPattern": "^.*Now listening on.*$"
+                }
+            },
+            "detail": "Runs the server with hot reload enabled"
+        },
+        // ======================================================================
+        // Task: Restore Server Dependencies
+        // ======================================================================
+        // Downloads and installs all NuGet packages required by the server.
+        // Run this after cloning the repo or when packages are updated.
+        // ======================================================================
+        {
+            "label": "Restore Server Dependencies",
+            "type": "shell",
+            "command": "dotnet",
+            "args": [
+                "restore"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/server"
+            },
+            "group": "build",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared",
+                "showReuseMessage": true,
+                "clear": true
+            },
+            "problemMatcher": [],
+            "detail": "Restores all NuGet packages for the server"
+        },
+        // ======================================================================
+        // Task: Docker Compose Up
+        // ======================================================================
+        // Starts all services defined in docker-compose.yml (database, cache,
+        // server, etc.) for local full-stack development.
+        // ======================================================================
+        {
+            "label": "Docker Compose Up",
+            "type": "shell",
+            "command": "docker-compose",
+            "args": [
+                "up",
+                "-d"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "none",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared",
+                "showReuseMessage": true,
+                "clear": true
+            },
+            "problemMatcher": [],
+            "detail": "Starts all Docker services in detached mode"
+        },
+        // ======================================================================
+        // Task: Docker Compose Down
+        // ======================================================================
+        // Stops and removes all Docker containers started by compose up.
+        // ======================================================================
+        {
+            "label": "Docker Compose Down",
+            "type": "shell",
+            "command": "docker-compose",
+            "args": [
+                "down"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "none",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared",
+                "showReuseMessage": true,
+                "clear": true
+            },
+            "problemMatcher": [],
+            "detail": "Stops and removes all Docker containers"
+        }
+    ]
+}
